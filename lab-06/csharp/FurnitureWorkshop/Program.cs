@@ -41,6 +41,7 @@ public class Program
         total += new Money(0, 99);       // += компилятор строит из operator+
 
         WriteLine($"Итого: {total}");  // ToString — аналог friend operator<<
+        WriteLine($"2 * price: {2 * price} — operator*(int, Money)");
         WriteLine($"(fine == new Money(10)): {fine == new Money(10)}");
         WriteLine($"(fine != price): {fine != price}");
 
@@ -56,9 +57,10 @@ public class Program
         WriteLine("\n--- Обобщённый метод Percent<T> (INumber<T>) ---");
         WriteLine($"Percent(2, 3) = {Statistics.Percent(2, 3)}% — T = int");
         WriteLine($"Percent(1.5, 6.0) = {Statistics.Percent(1.5, 6.0)}% — T = double");
-        // Statistics.Percent("2", "3");  // не скомпилируется:
-        // error CS0311: тип "string" нельзя использовать как параметр "T" —
-        // нет преобразования "string" -> "INumber<T>"
+        // Statistics.Percent("2", "3");  // не скомпилируется (проверено Roslyn):
+        // error CS0311: Тип "string" не может быть использован как параметр типа "T"
+        // в универсальном типе или методе "Statistics.Percent<T>(T, T)".
+        // Нет преобразования неявной ссылки из "string" в "System.Numerics.INumber<string>"
 
         // 5. Обобщённый класс MachineCatalog<T> с ограничением where T : BaseMachine
         WriteLine("\n--- Обобщённый класс MachineCatalog<T> ---");
@@ -83,7 +85,9 @@ public class Program
             $"станков, в участке сборки {assemblyCatalog.Count}");
 
         // MachineCatalog<Part> partCatalog = new("Детали");  // не скомпилируется:
-        // error CS0311: Part не является наследником BaseMachine
+        // error CS0311: Тип "FurnitureWorkshop.Part" не может быть использован как
+        // параметр типа "T" в универсальном типе или методе "MachineCatalog<T>".
+        // Нет преобразования неявной ссылки из "Part" в "BaseMachine"
 
         WriteLine("\n=== КОНЕЦ ПРОГРАММЫ ===");
     }
