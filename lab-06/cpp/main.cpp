@@ -49,6 +49,8 @@ int main()
     total += Rubles{ 0, 99 };        // += — составной метод
 
     std::cout << "Итого: " << total << std::endl;          // 511,99 руб.
+    std::cout << "2 * price: " << 2 * price
+        << " — operator*(int, Rubles)" << std::endl;        // 501,00 руб.
     std::cout << std::boolalpha;
     std::cout << "(fine < price): " << (fine < price) << std::endl;          // true
     std::cout << "(fine == Rubles{10,0}): " << (fine == Rubles{ 10, 0 }) << std::endl; // true
@@ -65,10 +67,13 @@ int main()
     std::cout << "\n--- Шаблонная функция Percent (концепт Numeric) ---" << std::endl;
     std::cout << "Percent(2, 3) = " << Percent(2, 3) << "% — создана Percent<int>" << std::endl;
     std::cout << "Percent(1.5, 6.0) = " << Percent(1.5, 6.0) << "% — создана Percent<double>" << std::endl;
-    // Percent(std::string{ "2" }, std::string{ "3" });  // не скомпилируется:
-    // error C7602: "Percent": связанные ограничения не соблюдаются
-    // (концепт Numeric: std::string не является числом)
-    // Percent(2, 3.0);  // тоже не скомпилируется: T из аргументов — int и double
+    // Вызовы с недопустимыми типами не компилируются (проверено MSVC):
+    // Percent(std::string{ "2" }, std::string{ "3" });
+    // error C2672: "furniture::Percent": нет соответствующей перегруженной функции
+    //   note: связанные ограничения не выполнены — концепт Numeric<std::string>
+    //   вычислен как false (std::string не является числом)
+    // Percent(2, 3.0);
+    // error C2672: параметр шаблона "T" неоднозначен: мог быть "double" или "int"
 
     // 5. Шаблонный класс MachineCatalog<T> с ограничением derived_from
     std::cout << "\n--- Шаблонный класс MachineCatalog<T> ---" << std::endl;
@@ -93,8 +98,9 @@ int main()
         << " станков, в участке сборки " << assemblyCatalog.Size() << std::endl;
 
     // MachineCatalog<Part> partCatalog{ "Детали" };  // не скомпилируется:
-    // error C7602: constraints not satisfied
-    // (концепт std::derived_from: Part — не наследник BaseMachine)
+    // error C7602: "furniture::MachineCatalog": связанные ограничения не выполнены
+    //   note: концепт std::derived_from<Part, BaseMachine> вычислен как false
+    //   (Part — не наследник абстрактного BaseMachine)
 
     std::cout << "\n=== КОНЕЦ ПРОГРАММЫ. УНИЧТОЖЕНИЕ ОБЪЕКТОВ ===" << std::endl;
     return 0;

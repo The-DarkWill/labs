@@ -34,4 +34,4 @@ app.exe
 | `MachineCatalog.hpp` | шаблонный класс каталога с ограничением `std::derived_from` и шаблонным методом `TakeAll<U>` |
 | `BaseMachine.hpp` | + `IsWorking()` (публичный, для каталога), `operator<<` для иерархии |
 
-Вызовы с недопустимыми типами закомментированы в `main.cpp` с текстами ошибок компилятора (`error C7602: constraints not satisfied`).
+Вызовы с недопустимыми типами закомментированы в `main.cpp` с настоящими сообщениями MSVC: `error C2672: "furniture::Percent": нет соответствующей перегруженной функции` (связанные ограничения не выполнены — концепт `Numeric<std::string>` вычислен как false), `error C2672` (параметр шаблона `T` неоднозначен: «double» или «int») и `error C7602: "furniture::MachineCatalog": связанные ограничения не выполнены` (концепт `std::derived_from<Part, BaseMachine>` вычислен как false).

@@ -47,6 +47,9 @@ namespace furniture
             return price * count;
         }
 
+        // Равенство: объявлено явно, чтобы пары == и <=> не могли разойтись
+        bool operator==(const Rubles&) const = default;
+
         // Все шесть сравнений: ==, !=, <, <=, >, >=
         auto operator<=>(const Rubles&) const = default;
 
