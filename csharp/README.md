@@ -5,8 +5,8 @@
 ## Сборка и запуск (нужен .NET SDK)
 
 ```bash
-dotnet build lab-04/csharp
-dotnet run --project lab-04/csharp
+dotnet build csharp
+dotnet run --project csharp
 ```
 
 Если в консоли Windows вместо русских букв вопросительные знаки — выполните `chcp 65001`.
