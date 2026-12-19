@@ -5,7 +5,7 @@
 ## Сборка и запуск (нужен MSVC, из Developer Command Prompt)
 
 ```bash
-cd lab-07\cpp
+cd cpp
 cl /nologo /EHsc /std:c++20 /W4 /utf-8 Part.cpp ProductionLine.cpp BaseMachine.cpp CuttingMachine.cpp SandingMachine.cpp AssemblyMachine.cpp Workshop.cpp main.cpp /Fe:app.exe
 app.exe
 ```
