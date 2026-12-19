@@ -1,18 +1,20 @@
 namespace FurnitureWorkshop;
 
-// Сборочный станок. sealed: продолжение иерархии не имеет смысла —
-// от сборочного станка наследоваться нельзя.
-public sealed class AssemblyMachine : BaseMachine
+// Сборочный станок. sealed: продолжение иерархии не имеет смысла.
+// МНОЖЕСТВЕННОЕ НАСЛЕДОВАНИЕ: BaseMachine + контракт IRepairable.
+public sealed class AssemblyMachine : BaseMachine, IRepairable
 {
-    public AssemblyMachine(string name, ProductionLine line)
-        : base(name, line)
+    public AssemblyMachine(string name, ProductionLine line, IProcessingMode mode)
+        : base(name, line, mode)
     {
         Console.WriteLine($"[assembly] Сборочный станок создан: {Name}");
     }
 
     public override void Process(Part part)
     {
-        Console.WriteLine($"[assembly] Деталь «{part.Name}» установлена в изделие.");
+        EnsureWorking();
+        Console.WriteLine($"[assembly] Деталь «{part.Name}» установлена в изделие за " +
+            $"{Mode.Passes} проход(ов) (режим: {Mode.Name}).");
         part.PrepareForNextStage();
     }
 
@@ -20,5 +22,14 @@ public sealed class AssemblyMachine : BaseMachine
     public override string Describe() =>
         $"Сборочный станок «{Name}», инв. № {InventoryNumber}";
 
-    public override BaseMachine Clone() => new AssemblyMachine(Name, Line);
+    public override BaseMachine Clone() => new AssemblyMachine(Name, Line, Mode);
+
+    // Контракт IRepairable: ремонт — замена сборочной оснастки
+    public void Repair()
+    {
+        Restore();
+        Console.WriteLine("[assembly] Ремонт: заменена сборочная оснастка.");
+    }
+
+    public bool NeedsRepair => !IsWorking;
 }

@@ -1,8 +1,8 @@
-// using static: статические члены доступны без имени класса (Max вместо Math.Max)
-using static System.Math;
-// Псевдоним длинного типа: вместо List<FurnitureWorkshop.BaseMachine>
-using Machines = System.Collections.Generic.List<FurnitureWorkshop.BaseMachine>;
 using FurnitureWorkshop;
+// Псевдоним типа: вместо List<FurnitureWorkshop.BaseMachine>
+using Machines = System.Collections.Generic.List<FurnitureWorkshop.BaseMachine>;
+// using static: статические члены Console доступны без имени класса
+using static System.Console;
 
 namespace FurnitureWorkshop;
 
@@ -10,105 +10,117 @@ public class Program
 {
     public static void Main()
     {
-        Console.OutputEncoding = System.Text.Encoding.UTF8;
+        OutputEncoding = System.Text.Encoding.UTF8;  // без Console благодаря using static
 
-        Console.WriteLine("=== ЛР4, ЧАСТЬ 2. НАСЛЕДОВАНИЕ (C#) ===");
+        WriteLine("=== ЛР5, ЧАСТЬ 2. ПОЛИМОРФИЗМ (C#) ===");
 
-        // 1. Строки: обработка артикула детали
-        Console.WriteLine("\n--- Строки ---");
-        string kind = "Столешница";
-        string materialName = "Дуб";
-        string article = kind + " из " + materialName;  // конкатенация
-        article += " (партия 7)";                        // дописать в конец
-        Console.WriteLine($"Артикул: {article}");
-
-        int pos = article.IndexOf("Дуб", StringComparison.Ordinal);  // поиск
-        if (pos >= 0)
-        {
-            string material = article.Substring(pos, 3);  // подстрока
-            Console.WriteLine($"Найден материал: {material} (позиция {pos})");
-        }
-        if (kind == "Столешница")  // сравнение содержимого
-        {
-            Console.WriteLine("Сравнение: «Столешница» == «Столешница»");
-        }
-
-        // 2. Иерархия и полиморфизм: коллекция через базовый класс
-        Console.WriteLine("\n--- Иерархия и полиморфизм ---");
+        // 1. Иерархия + статическое конфигурирование:
+        // режим задаётся при создании и дальше не меняется
+        WriteLine("\n--- Иерархия и статическое конфигурирование ---");
         ProductionLine mainLine = new ProductionLine("Линия-А");
 
-        Machines machines = new()  // псевдоним типа вместо List<BaseMachine>
+        // Machines — псевдоним List<BaseMachine> (директива using выше)
+        Machines machines = new()
         {
-            new CuttingMachine("Распил_1", mainLine),
-            new SandingMachine("Шлифовка_1", mainLine, 120),
-            new AssemblyMachine("Сборка_1", mainLine),
+            new CuttingMachine("Распил_1", mainLine, new FastMode()),
+            new SandingMachine("Шлифовка_1", mainLine, 120, new StandardMode()),
+            new AssemblyMachine("Сборка_1", mainLine, new StandardMode()),
         };
 
-        Console.WriteLine($"\nСледующий инвентарный номер: {BaseMachine.NextInventoryNumber()} " +
+        WriteLine($"\nСледующий инвентарный номер: {BaseMachine.NextInventoryNumber()} " +
             "(статический счётчик — один на весь цех)");
 
-        Console.WriteLine("\nОбработка деталей через ссылку на базовый класс:");
+        WriteLine("\nОбработка деталей через ссылку на базовый класс:");
         foreach (BaseMachine machine in machines)
         {
             Part part = new Part("Столешница_01", Material.SolidWood);
-            machine.Process(part);  // вызывается реализация нужного наследника
+            machine.Process(part);
         }
 
-        Console.WriteLine("\nDescribe(): переопределение с вызовом base и без неё:");
-        foreach (BaseMachine machine in machines)
+        // 2. Раннее и позднее связывание: new против override
+        WriteLine("\n--- Раннее и позднее связывание ---");
+        BaseMachine item = new CuttingMachine("Распил_2", mainLine, new StandardMode());
+        WriteLine($"item.GetKind():  {item.GetKind()}  " +
+            "<- скрытый new: раннее связывание, по типу ссылки");
+        WriteLine($"item.Describe(): {item.Describe()}  " +
+            "<- override: позднее связывание, по типу объекта");
+
+        CuttingMachine concrete = new CuttingMachine("Распил_3", mainLine, new StandardMode());
+        WriteLine($"concrete.GetKind(): {concrete.GetKind()}  " +
+            "<- тот же вызов по ссылке наследника");
+
+        // 3. Динамическое конфигурирование: подмена объекта поведения
+        WriteLine("\n--- Динамическое конфигурирование (SetMode) ---");
+        Part chair = new Part("Ножка_1", Material.SolidWood);
+        WriteLine("Было:  ");
+        machines[1].Process(chair);
+        // цех перешёл на ускоренный режим — поведение станка изменилось
+        machines[1].SetMode(new FastMode());
+        WriteLine("Стало: ");
+        machines[1].Process(chair);
+
+        // 4. Исключения: правило 2 + finally
+        WriteLine("\n--- Исключения: правило 2 и finally ---");
+        Part mdfPart = new Part("Фасад_МДФ", Material.Mdf);
+        try  // защищённый блок
         {
-            Console.WriteLine($"  {machine.Describe()}");
+            machines[1].Process(mdfPart);  // бросит MdfSandingException
+        }
+        catch (MdfSandingException error)  // частный тип — первым
+        {
+            WriteLine($"Нарушение правила 2: {error.Message}");
+        }
+        catch (WoodworkException error)    // общий тип — последним
+        {
+            WriteLine($"Нарушение правила: {error.Message}");
+        }
+        finally  // выполняется при любом исходе — и после успеха, и после исключения
+        {
+            WriteLine("[log] Попытка шлифовки зафиксирована (finally)");
         }
 
-        // using static: Max без имени класса
-        Console.WriteLine($"\nМаксимальная зернистость станков: " +
-            $"{Max(120, 240)} (using static System.Math)");
+        // 5. Правило 4 + операторы is и as + ремонт через интерфейс
+        WriteLine("\n--- Правило 4, операторы is и as, IRepairable ---");
+        machines[1].BreakDown();
+        try
+        {
+            machines[1].Process(chair);
+        }
+        catch (BrokenMachineException error)
+        {
+            WriteLine($"Нарушение правила 4: {error.Message}");
+        }
+        finally
+        {
+            WriteLine("[log] Попытка обработки зафиксирована (finally)");
+        }
 
-        // 3. Конструкторы: по умолчанию через this(...); деструктора нет —
-        // память освобождает сборщик мусора
-        Console.WriteLine("\n--- Конструкторы ---");
-        SandingMachine defaultSander = new SandingMachine();
-        SandingMachine moved = defaultSander;  // вторая ссылка на тот же объект
+        if (machines[1] is IRepairable repairable)  // is: проверка типа с привязкой
+        {
+            repairable.Repair();  // станок реализует IRepairable — чиним
+        }
+        WriteLine("После ремонта: ");
+        machines[1].Process(chair);
 
-        // 4. Поверхностная копия: MemberwiseClone()
-        Console.WriteLine("\n--- Поверхностная копия (MemberwiseClone) ---");
-        CuttingMachine cutting = new CuttingMachine("Распил_2", mainLine);
-        CuttingMachine shallowCopy = cutting.ShallowCopy();
-        shallowCopy.RenameLine("Линия-B");  // меняет ОБЩУЮ линию
-        Console.WriteLine($"Оригинал после переименования через копию: {cutting.Describe()}");
+        var maybeRepairable = machines[0] as IRepairable;  // as: null, если не реализует
+        WriteLine(maybeRepairable is null
+            ? "Распил_1: контракт IRepairable не реализует — ремонтом не занимается."
+            : "Распил_1 ремонтопригоден.");
 
-        // 5. Глубокая копия: конструктор копирования
-        Console.WriteLine("\n--- Глубокая копия (конструктор копирования) ---");
-        SandingMachine sanding = new SandingMachine("Шлифовка_3", mainLine, 240);
-        BaseMachine deepCopy = sanding.Clone();
-        deepCopy.RenameLine("Линия-C");  // меняет только линию копии
-        Console.WriteLine($"Оригинал:        {sanding.Describe()}");
-        Console.WriteLine($"Глубокая копия:  {deepCopy.Describe()}");
-
-        // 6. this: передача текущего объекта линии
-        Console.WriteLine("\n--- this ---");
-        sanding.MoveToLine(mainLine);  // станок передаёт себя (this) линии
-
-        // 7. Сравнение по содержимому: Equals и GetHashCode
-        Console.WriteLine("\n--- Сравнение по содержимому (Equals и GetHashCode) ---");
-        BaseMachine equalCopy = cutting.ShallowCopy();
-        Console.WriteLine($"ReferenceEquals(cutting, equalCopy): {ReferenceEquals(cutting, equalCopy)}");
-        Console.WriteLine($"cutting.Equals(equalCopy): {cutting.Equals(equalCopy)}" +
-            " — разные объекты, но один инвентарный номер");
-        Console.WriteLine($"cutting.Equals(sanding): {cutting.Equals(sanding)}");
-        Console.WriteLine($"Хеши равных объектов: {cutting.GetHashCode()} и {equalCopy.GetHashCode()}");
-
-        // 8. Клонирование через базовый класс
-        Console.WriteLine("\n--- Клонирование через BaseMachine ---");
+        // 6. IComparable: сортировка по инвентарному номеру
+        WriteLine("\n--- IComparable: сортировка по инвентарному номеру ---");
         Machines clones = new();
         foreach (BaseMachine machine in machines)
         {
             clones.Add(machine.Clone());  // копия нужного типа через ссылку на базу
         }
-        Console.WriteLine("Клон шлифовки обрабатывает МДФ — правило 2 работает и у клона:");
-        Part mdfPart = new Part("Фасад_МДФ", Material.Mdf);
-        clones[1].Process(mdfPart);
+        clones.Reverse();
+        WriteLine("До сортировки:  " +
+            string.Join(", ", clones.ConvertAll(machine => machine.InventoryNumber)));
+        clones.Sort();  // Sort знает только о IComparable
+        WriteLine("После Sort():   " +
+            string.Join(", ", clones.ConvertAll(machine => machine.InventoryNumber)));
 
-        Console.WriteLine("\n=== КОНЕЦ ПРОГРАММЫ ===");
+        WriteLine("\n=== КОНЕЦ ПРОГРАММЫ ===");
     }
 }
