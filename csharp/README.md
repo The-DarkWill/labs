@@ -5,7 +5,7 @@
 ## Сборка и запуск
 
 ```bash
-cd lab-06/csharp/FurnitureWorkshop
+cd csharp/FurnitureWorkshop
 dotnet run
 ```
 
