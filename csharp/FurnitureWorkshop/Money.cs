@@ -5,8 +5,7 @@ namespace FurnitureWorkshop;
 // не перегружают: компилятор строит его из operator+.
 // == и != обязательно перегружаются парой и требуют переопределения
 // Equals и GetHashCode (иначе компилятор выдаёт предупреждения).
-// IComparable: сортировка и MinBy/MaxBy сравнивают по копейкам.
-public class Money : IComparable<Money>
+public class Money
 {
     private readonly long _kopecks;
 
@@ -45,21 +44,4 @@ public class Money : IComparable<Money>
     // АНАЛОГ friend operator<<: в C# вывод объекта в поток идёт через
     // переопределение ToString — интерполяция и WriteLine вызывают её сами.
     public override string ToString() => $"{_kopecks / 100},{_kopecks % 100:D2} руб.";
-
-    // IComparable: сумма больше, если копеек больше
-    public int CompareTo(Money? other) =>
-        other is null ? 1 : _kopecks.CompareTo(other._kopecks);
-
-    // АНАЛОГ std::span: «окно» на чужие элементы, ничем не владеет.
-    // Принимает массив целиком и часть массива через AsSpan.
-    public static Money Total(ReadOnlySpan<Money> amounts)
-    {
-        Money sum = new(0);
-        foreach (Money amount in amounts)
-        {
-            sum += amount;
-        }
-
-        return sum;
-    }
 }

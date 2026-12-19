@@ -1,6 +1,6 @@
-# Лабораторная работа №7, часть 2 — C#: коллекции, LINQ и лямбда-выражения
+# Лабораторная работа №6, часть 2 — C#: статический полиморфизм
 
-Перенос части 1 средствами .NET: коллекции вместо STL-контейнеров, LINQ вместо алгоритмов, лямбда-выражения вместо C++-лямбд. Проект — .NET 9.
+Аналог части 1 средствами C#: перегрузка методов и операторов, отсутствие друзей (`internal`), обобщённые методы и классы с ограничениями. Проект — .NET 9 (`INumber<T>` требует .NET 7+).
 
 ## Сборка и запуск
 
@@ -9,43 +9,23 @@ cd csharp/FurnitureWorkshop
 dotnet run
 ```
 
-## Таблица аналогов (из кода проекта)
+## Что демонстрирует программа
 
-| C++ (часть 1) | C# (часть 2) | Где в коде |
-|---|---|---|
-| `std::array<Rubles, 3>` | массив `Money[]` | `Workshop._dailyFines` — штрафы по 3 категориям |
-| `std::vector<unique_ptr<BaseMachine>>` | `List<BaseMachine>` | парк станков; коллекции .NET хранят ссылки — умные указатели не нужны |
-| `std::list<Order>` | `LinkedList<Order>` | очередь заказов; `LinkedList.Find` ищет через `Equals`, `Remove` убирает узел |
-| `std::map<string, Rubles>` | `SortedDictionary<string, Money>` | долги заказчиков, обход по алфавиту |
-| `std::span<const Rubles>` | `ReadOnlySpan<Money>` | `Money.Total` — принимает массив и `fines.AsSpan(0, 2)` |
-| `ranges::sort` / `list::sort` | `List.Sort` с лямбдой / `OrderByDescending` | парк по имени / очередь по просрочке |
-| `min_element` / `max_element` | `MinBy` / `MaxBy` с проекцией | самый дешёвый заказ / самая большая просрочка |
-| `find_if` | `List.Find` с лямбдой | поиск станка по имени |
-| `find` + `erase` | `LinkedList.Find` + `Remove` | заказ покидает очередь (`Equals` по «заказчик + изделие») |
-| `std::erase_if` | `Where`-перестройка очереди; `RemoveAll` | `DropCompleted`; списание сломанных станков |
-| `copy_if` / `copy` | `Where(...).ToList()` / `ToList()` | просроченные заказы / архив очереди |
-| `transform` / `views::transform` | `Select` | штрафы по заказам |
-| `views::filter` | `Where` | должники выше порога (лениво, как и LINQ) |
-| `any_of` | `Any` | просрочка больше месяца |
-| `std::variant` + `std::visit` | `abstract record Payment` + наследники + `switch` | `Payments.Describe`; в C# полноту вариантов компилятор не проверяет — отсюда ветка `_` |
-| лямбда `[limit]` / `[&limit]` | лямбда-выражение — захватывает **саму переменную** | одна лямбда `overLimit` видит изменение `limit`: счётчик 2 → 1; в Java такое не скомпилировалось бы |
-| `std::function` в поле | поле `Func<Order, Money>` | `CostCalculator` — правило цены лямбдой, `SetPolicy` меняет поведение (×2) |
-| обобщённая лямбда `auto` | обобщённый метод `PrintAll<T>(IEnumerable<T>)` | обобщённых лямбд в C# нет; `T` выводится для `Money[]`, `IEnumerable<string>`, `LinkedList<Order>` |
+| Требование | Где |
+|---|---|
+| Перегрузка методов | `MachineSearch.Find(machines, "Шлифовка_1")` — по названию; `Find(machines, 3)` — по инвентарному номеру (`MachineSearch.cs`) |
+| Арифметический оператор | `Money`: `operator+`, `operator*` (и `12 * price`); составной `+=` компилятор строит из `operator+` — отдельной перегрузки в C# нет |
+| `==`/`!=` поверх `Equals`/`GetHashCode` | `Money`: операторы опираются на переопределённые `Equals`/`GetHashCode` (по закрытым копейкам); равные объекты — равные хеш-коды |
+| Друзей нет — аналог | Вывод в поток: `ToString()` вместо `friend operator<<`. Доступ «для своих»: `internal` — `MachineCatalog<T>.ReleaseAll()` открыт всей сборке (нужен обобщённому методу `TakeAll` другой инстанциации), но скрыт извне; точный аналог друга — атрибут `[InternalsVisibleTo]` |
+| Вывод через абстрактный класс | `machine.Describe()` через ссылку `BaseMachine` — позднее связывание печатает настоящий тип |
+| Обобщённый метод | `Statistics.Percent<T>(T, T) where T : INumber<T>` — T = int и T = double; вызов со `string` не компилируется (CS0311) |
+| Обобщённый класс | `MachineCatalog<T> where T : BaseMachine` — аналог `requires std::derived_from`: обычные методы `Add`/`Count`/`this[int]`/`CountWorking` + **обобщённый метод** `TakeAll<U> where U : T`; используется с `CuttingMachine`, `AssemblyMachine`, `BaseMachine` |
 
-## Отличия, пояснённые в отчёте
+## Отличия от C++ (для отчёта)
 
-- LINQ (`Where`, `Select`) ленив, как `std::views`: вычисление — при `ToList()`, `ToArray()` или обходе в `foreach`.
-- Захват в C# — сама переменная (как `[&]` в C++, но без риска повиснуть: GC держит её, пока жива лямбда).
-- `[this]` из C++-части в C# не нужен: лямбда в методе и так видит поля объекта (`CountOverdue` читает `_overdueLimit`).
-- Коллекции .NET хранят ссылки: `List<BaseMachine>` собирает базовый и производные классы без `unique_ptr`.
+- Шаблоны разворачиваются при компиляции для каждого типа; обобщения C# — одна реализация в рантайме для ссылочных типов.
+- Ограничение `where T : INumber<T>` / `where T : BaseMachine` соответствует концепту `requires std::derived_from<T, BaseMachine>`.
+- В C# нет `friend`: инкапсуляцию «для избранных» дают `internal` (вся сборка) и `[InternalsVisibleTo]` (дружественная сборка), а `friend operator<<` заменяет переопределение `ToString()`.
+- Составное присваивание: в C++ `+=` перегружают отдельно, в C# его строит компилятор из `operator+`.
 
-## Файлы
-
-| Файл | Содержание |
-|------|-----------|
-| `Order.cs` | заказ: категории, `Equals`/`GetHashCode`, `ToString` |
-| `Workshop.cs` | цех: `Money[]`, `List`, `LinkedList`, `SortedDictionary` + LINQ |
-| `Payments.cs` | `abstract record Payment` + `Cash`/`Card`/`Installment` + `switch` |
-| `CostCalculator.cs` | `Func<Order, Money>` в поле |
-| `Money.cs` | + `IComparable<Money>` (для `MinBy`/`MaxBy`), `Total(ReadOnlySpan<Money>)` |
-| `Program.cs` | демонстрация всех требований |
+Вызовы с недопустимыми типами закомментированы в `Program.cs` с текстами ошибок компилятора (CS0311).
