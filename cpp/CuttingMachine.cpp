@@ -1,4 +1,5 @@
 #include "CuttingMachine.hpp"
+#include "IProcessingMode.hpp"
 #include "Part.hpp"
 #include <iostream>
 #include <utility>
@@ -6,16 +7,22 @@
 namespace furniture
 {
 
-    CuttingMachine::CuttingMachine(std::string_view name, std::shared_ptr<ProductionLine> line)
-        : BaseMachine{ name, std::move(line) }  // вызов конструктора базы — в списке инициализации
+    CuttingMachine::CuttingMachine(std::string_view name,
+        std::shared_ptr<ProductionLine> line,
+        std::unique_ptr<IProcessingMode> mode)
+        : BaseMachine{ name, std::move(line), std::move(mode) }  // вызов конструктора базы
     {
         std::cout << "[" << TAG << "] Станок распила создан: " << GetName() << std::endl;
     }
 
     void CuttingMachine::Process(Part& part) const
     {
-        std::cout << "[" << TAG << "] Распил детали «" << part.GetName()
-            << "» выполнен." << std::endl;
+        // ПРАВИЛО 4: неработающий станок бросает BrokenMachineException
+        EnsureWorking();
+
+        std::cout << "[" << TAG << "] Распил детали «" << part.GetName() << "» выполнен за "
+            << GetMode().Passes() << " проход(ов) (режим: " << GetMode().GetName() << ")."
+            << std::endl;
         part.PrepareForNextStage();
     }
 
@@ -27,7 +34,6 @@ namespace furniture
 
     std::unique_ptr<BaseMachine> CuttingMachine::Clone() const
     {
-        // копирующий конструктор CuttingMachine сгенерирован правилом нуля
         return std::make_unique<CuttingMachine>(*this);
     }
 

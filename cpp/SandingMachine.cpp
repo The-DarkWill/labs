@@ -1,21 +1,28 @@
 #include "SandingMachine.hpp"
 #include "Part.hpp"
 #include "ProductionLine.hpp"
+#include "ProcessingModes.hpp"
+#include "WoodworkExceptions.hpp"
 #include <iostream>
 
 namespace furniture
 {
 
     SandingMachine::SandingMachine()
-        : BaseMachine{ "Шлифовка_без_имени", std::make_shared<ProductionLine>("Резервная линия") }
+        : BaseMachine{ "Шлифовка_без_имени",
+            std::make_shared<ProductionLine>("Резервная линия"),
+            std::make_unique<StandardMode>() }
         , m_grit{ 80 }
     {
         std::cout << "[" << TAG << "] Станок шлифовки создан по умолчанию." << std::endl;
     }
 
-    SandingMachine::SandingMachine(std::string_view name, std::shared_ptr<ProductionLine> line, int grit)
-        : BaseMachine{ name, std::move(line) }  // сначала — базовая часть
-        , m_grit{ grit }                        // затем — поля наследника
+    SandingMachine::SandingMachine(std::string_view name,
+        std::shared_ptr<ProductionLine> line,
+        int grit,
+        std::unique_ptr<IProcessingMode> mode)
+        : BaseMachine{ name, std::move(line), std::move(mode) }  // сначала — базовая часть
+        , m_grit{ grit }                                         // затем — поля наследника
     {
         std::cout << "[" << TAG << "] Станок шлифовки создан: " << GetName()
             << " (зерно " << m_grit << ")" << std::endl;
@@ -23,16 +30,15 @@ namespace furniture
 
     // Глубокая копия: копия получает собственный экземпляр линии
     SandingMachine::SandingMachine(const SandingMachine& other)
-        : BaseMachine{ other }  // базовая часть (имя, номер, линия — пока общая)
+        : BaseMachine{ other }
         , m_grit{ other.m_grit }
     {
-        // заменяем общую линию собственной копией — глубокое копирование
         ReplaceLine(std::make_shared<ProductionLine>(*other.GetLine()));
         std::cout << "[" << TAG << "] Станок шлифовки скопирован (глубокая копия): "
             << GetName() << std::endl;
     }
 
-    SandingMachine::~SandingMachine()
+    SandingMachine::~SandingMachine() noexcept
     {
         std::cout << "[" << TAG << "] Станок шлифовки уничтожен: " << GetName() << std::endl;
     }
@@ -51,22 +57,41 @@ namespace furniture
 
     void SandingMachine::Process(Part& part) const
     {
-        // ПРАВИЛО 2: шлифовка МДФ запрещена — разрушает защитный слой плиты
+        // ПРАВИЛО 4: неработающий станок бросает BrokenMachineException
+        EnsureWorking();
+
+        // ПРАВИЛО 2: шлифовка МДФ запрещена — нарушение становится исключением
         if (part.GetMaterial() == Material::eMDF)
         {
-            std::cerr << "[Ошибка] " << GetName()
-                << ": шлифовка МДФ запрещена. Деталь отправлена в брак." << std::endl;
-            return;
+            throw MdfSandingException{ GetName() };
         }
-        std::cout << "[" << TAG << "] Шлифовка детали «" << part.GetName()
-            << "» выполнена (зерно " << m_grit << ")." << std::endl;
+
+        std::cout << "[" << TAG << "] Шлифовка детали «" << part.GetName() << "» выполнена за "
+            << GetMode().Passes() << " проход(ов) (режим: " << GetMode().GetName()
+            << ", зерно " << m_grit << ")." << std::endl;
         part.PrepareForNextStage();
+    }
+
+    std::string SandingMachine::Describe() const
+    {
+        return BaseMachine::Describe() + " — станок шлифовки";
     }
 
     std::unique_ptr<BaseMachine> SandingMachine::Clone() const
     {
-        // конструктор копирования SandingMachine — глубокая копия
         return std::make_unique<SandingMachine>(*this);
+    }
+
+    // Контракт IRepairable: ремонт своими руками — замена шлифовальной ленты
+    void SandingMachine::Repair()
+    {
+        Restore();  // базовый защищённый метод возвращает рабочее состояние
+        std::cout << "[" << TAG << "] Ремонт: заменена шлифовальная лента." << std::endl;
+    }
+
+    bool SandingMachine::NeedsRepair() const
+    {
+        return !IsWorking();
     }
 
 }

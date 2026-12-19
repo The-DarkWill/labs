@@ -8,6 +8,9 @@
 #include "CuttingMachine.hpp"
 #include "SandingMachine.hpp"
 #include "AssemblyMachine.hpp"
+#include "ProcessingModes.hpp"
+#include "IRepairable.hpp"
+#include "WoodworkExceptions.hpp"
 #include "Part.hpp"
 
 using namespace furniture;
@@ -16,96 +19,99 @@ int main()
 {
     setlocale(LC_ALL, "Russian");
 
-    std::cout << "=== ЛР4. НАСЛЕДОВАНИЕ ===" << std::endl;
+    std::cout << "=== ЛР5. ПОЛИМОРФИЗМ ===" << std::endl;
 
-    // 1. Строки: обработка артикула детали (конкатенация, поиск, подстрока, сравнение)
-    std::cout << "\n--- Строки ---" << std::endl;
-    std::string kind = "Столешница";
-    std::string materialName = "Дуб";
-    std::string article = kind + " из " + materialName;  // конкатенация
-    article += " (партия 7)";                             // дописать в конец
-    std::cout << "Артикул: " << article << std::endl;
-
-    const std::size_t pos = article.find("Дуб");          // поиск: позиция или npos
-    if (pos != std::string::npos)
-    {
-        // «Дуб» в UTF-8 занимает 6 байт (по 2 на букву) — substr работает по байтам
-        const std::string material = article.substr(pos, 6);
-        std::cout << "Найден материал: " << material << " (позиция " << pos << ")" << std::endl;
-    }
-    if (kind == "Столешница")                             // сравнение содержимого
-    {
-        std::cout << "Сравнение: «Столешница» == «Столешница»" << std::endl;
-    }
-
-    // 2. Иерархия и полиморфизм: массив unique_ptr<BaseMachine>
-    std::cout << "\n--- Иерархия и полиморфизм ---" << std::endl;
+    // 1. Иерархия + статическое конфигурирование:
+    // объект поведения (режим) задаётся при создании и не меняется
+    std::cout << "\n--- Иерархия и статическое конфигурирование ---" << std::endl;
     auto mainLine = std::make_shared<ProductionLine>("Линия-А");
 
     std::vector<std::unique_ptr<BaseMachine>> machines;
-    machines.push_back(std::make_unique<CuttingMachine>("Распил_1", mainLine));
-    machines.push_back(std::make_unique<SandingMachine>("Шлифовка_1", mainLine, 120));
-    machines.push_back(std::make_unique<AssemblyMachine>("Сборка_1", mainLine));
+    machines.push_back(std::make_unique<CuttingMachine>("Распил_1", mainLine, std::make_unique<FastMode>()));
+    machines.push_back(std::make_unique<SandingMachine>("Шлифовка_1", mainLine, 120, std::make_unique<StandardMode>()));
+    machines.push_back(std::make_unique<AssemblyMachine>("Сборка_1", mainLine, std::make_unique<StandardMode>()));
 
-    std::cout << "\nСледующий инвентарный номер: " << BaseMachine::NextInventoryNumber()
-        << " (статический счётчик — один на весь цех)" << std::endl;
-
-    std::cout << "\nОбработка деталей через указатель на базовый класс:" << std::endl;
+    std::cout << "\nОбработка деталей: у каждого станка свой режим объекта поведения:" << std::endl;
     for (const auto& machine : machines)
     {
         Part part("Столешница_01", Material::eSolidWood);
-        machine->Process(part);  // вызывается реализация нужного наследника
+        machine->Process(part);
     }
 
-    std::cout << "\nDescribe(): переопределение с вызовом базы и без неё:" << std::endl;
-    for (const auto& machine : machines)
+    // 2. Раннее и позднее связывание
+    std::cout << "\n--- Раннее и позднее связывание ---" << std::endl;
+    std::unique_ptr<BaseMachine> item = std::make_unique<CuttingMachine>("Распил_2", mainLine, std::make_unique<StandardMode>());
+    std::cout << "item->GetKind():  " << item->GetKind()
+        << "  <- невиртуальный: раннее связывание, по типу указателя" << std::endl;
+    std::cout << "item->Describe(): " << item->Describe()
+        << "  <- виртуальный: позднее связывание, по типу объекта" << std::endl;
+
+    CuttingMachine concrete{ "Распил_3", mainLine, std::make_unique<StandardMode>() };
+    std::cout << "concrete.GetKind(): " << concrete.GetKind()
+        << "  <- тот же вызов на объекте наследника" << std::endl;
+
+    // 3. Динамическое конфигурирование: подмена объекта поведения
+    std::cout << "\n--- Динамическое конфигурирование (SetMode) ---" << std::endl;
+    Part chair("Ножка_1", Material::eSolidWood);
+    std::cout << "Было:  ";
+    machines[1]->Process(chair);
+    // цех перешёл на ускоренный режим — поведение станка изменилось
+    machines[1]->SetMode(std::make_unique<FastMode>());
+    std::cout << "Стало: ";
+    machines[1]->Process(chair);
+
+    // 4. Исключения: правило 2, обработчики от частного к общему
+    std::cout << "\n--- Исключения: правило 2 (МДФ) ---" << std::endl;
+    Part mdfPart("Фасад_МДФ", Material::eMDF);
+    try  // защищённый блок
     {
-        std::cout << "  " << machine->Describe() << std::endl;
+        machines[1]->Process(mdfPart);  // бросит MdfSandingException
     }
-
-    // 3. Конструкторы: по умолчанию и перемещения
-    std::cout << "\n--- Конструкторы: по умолчанию и перемещения ---" << std::endl;
-    SandingMachine defaultSander;
-    SandingMachine movedSander = std::move(defaultSander);  // данные забираются, а не копируются
-
-    // 4. Виртуальный деструктор
-    std::cout << "\n--- Виртуальный деструктор ---" << std::endl;
+    catch (const MdfSandingException& error)  // частный тип — первым, по const&
     {
-        std::unique_ptr<BaseMachine> item = std::make_unique<SandingMachine>("Шлифовка_2", mainLine, 80);
-        item.reset();  // уничтожение через указатель на базу: ~SandingMachine, затем ~BaseMachine
+        std::cout << "Нарушение правила 2: " << error.what() << std::endl;
+    }
+    catch (const WoodworkException& error)    // общий тип — последним
+    {
+        std::cout << "Нарушение правила: " << error.what() << std::endl;
     }
 
-    // 5. Поверхностная копия: правило нуля (CuttingMachine)
-    std::cout << "\n--- Поверхностная копия (правило нуля, CuttingMachine) ---" << std::endl;
-    CuttingMachine cuttingSource{ "Распил_2", mainLine };
-    CuttingMachine shallowCopy = cuttingSource;  // копия делит линию с оригиналом
-    shallowCopy.RenameLine("Линия-B");           // меняет ОБЩУЮ линию
-    std::cout << "Оригинал после переименования через копию: "
-        << cuttingSource.Describe() << std::endl;
+    // 5. Правило 4 + dynamic_cast + ремонт через интерфейс
+    std::cout << "\n--- Правило 4 и ремонт через IRepairable ---" << std::endl;
+    machines[1]->BreakDown();
+    try
+    {
+        machines[1]->Process(chair);
+    }
+    catch (const WoodworkException& error)  // общий тип перехватит BrokenMachineException
+    {
+        std::cout << "Нарушение правила 4: " << error.what() << std::endl;
+    }
 
-    // 6. Глубокая копия: правило пяти + Clone()
-    std::cout << "\n--- Глубокая копия (правило пяти, SandingMachine) ---" << std::endl;
-    SandingMachine sandingSource{ "Шлифовка_3", mainLine, 240 };
-    std::unique_ptr<BaseMachine> deepCopy = sandingSource.Clone();
-    deepCopy->RenameLine("Линия-C");             // меняет только линию копии
-    std::cout << "Оригинал:        " << sandingSource.Describe() << std::endl;
-    std::cout << "Глубокая копия:  " << deepCopy->Describe() << std::endl;
+    // dynamic_cast: умеет ли объект это вообще?
+    if (auto* repairable = dynamic_cast<IRepairable*>(machines[1].get()))
+    {
+        repairable->Repair();  // станок реализует IRepairable — чиним
+    }
+    std::cout << "После ремонта: ";
+    machines[1]->Process(chair);
 
-    // 7. this: самоприсваивание и передача текущего объекта
-    std::cout << "\n--- this: самоприсваивание и передача *this ---" << std::endl;
-    sandingSource = sandingSource;               // не должно ломать объект
-    sandingSource.MoveToLine(*mainLine);         // станок передаёт себя (*this) линии
+    if (dynamic_cast<IRepairable*>(machines[0].get()) == nullptr)
+    {
+        std::cout << "Распил_1: контракт IRepairable не реализует — ремонтом не занимается."
+            << std::endl;
+    }
 
-    // 8. Клонирование через базовый класс
+    // 6. Клонирование через базовый класс: тип и режим сохраняются
     std::cout << "\n--- Клонирование через BaseMachine ---" << std::endl;
     std::vector<std::unique_ptr<BaseMachine>> clones;
     for (const auto& machine : machines)
     {
-        clones.push_back(machine->Clone());      // копия нужного типа через указатель на базу
+        clones.push_back(machine->Clone());
     }
-    std::cout << "Клон шлифовки обрабатывает МДФ — правило 2 работает и у клона:" << std::endl;
-    Part mdfPart("Фасад_МДФ", Material::eMDF);
-    clones[1]->Process(mdfPart);
+    std::cout << "Клон распила обрабатывает деталь (ускоренный режим сохранён):" << std::endl;
+    Part shelf("Полка_1", Material::eSolidWood);
+    clones[0]->Process(shelf);
 
     std::cout << "\n=== КОНЕЦ ПРОГРАММЫ. УНИЧТОЖЕНИЕ ОБЪЕКТОВ ===" << std::endl;
     return 0;
