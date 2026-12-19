@@ -1,7 +1,6 @@
 #pragma once
 #include <iomanip>
 #include <iostream>
-#include <span>
 
 namespace furniture
 {
@@ -64,18 +63,5 @@ namespace furniture
                 << std::setfill(' ') << " руб.";
         }
     };
-
-    // std::span: «окно» на чужие элементы. Владеет только указателем и
-    // длиной, поэтому принимает вектор, std::array и часть любого из них.
-    // Суммирует через += — operator+ и operator+= из этого же заголовка.
-    inline Rubles Total(std::span<const Rubles> amounts)
-    {
-        Rubles sum{};
-        for (const Rubles amount : amounts)
-        {
-            sum += amount;
-        }
-        return sum;
-    }
 
 }

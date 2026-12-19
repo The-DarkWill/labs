@@ -1,60 +1,37 @@
-# Лабораторная работа №7, часть 1 — C++: контейнеры, алгоритмы и лямбда-функции
+# Лабораторная работа №6, часть 1 — C++: статический полиморфизм
 
-Хранение объектов цеха переведено на стандартные контейнеры STL, ручные циклы — на стандартные алгоритмы, поведение передаётся в алгоритмы лямбда-функциями. Стандарт **C++20** (`/std:c++20`), `new`/`delete` по-прежнему нет.
+Продолжение ЛР 5. Версия кода теперь выбирается **при компиляции**: перегрузка функций и операторов, дружественные функции, шаблоны функций и классов, концепты. Стандарт **C++20** (`/std:c++20` в команде сборки). `new`/`delete` в проекте по-прежнему нет.
 
 ## Сборка и запуск (нужен MSVC, из Developer Command Prompt)
 
 ```bash
 cd cpp
-cl /nologo /EHsc /std:c++20 /W4 /utf-8 Part.cpp ProductionLine.cpp BaseMachine.cpp CuttingMachine.cpp SandingMachine.cpp AssemblyMachine.cpp Workshop.cpp main.cpp /Fe:app.exe
+cl /nologo /EHsc /std:c++20 /W4 /utf-8 Part.cpp ProductionLine.cpp BaseMachine.cpp CuttingMachine.cpp SandingMachine.cpp AssemblyMachine.cpp main.cpp /Fe:app.exe
 app.exe
 ```
 
 Если в консоли Windows вместо русских букв вопросительные знаки — выполните `chcp 65001`.
 
-## Контейнеры: что хранится и почему выбран
+## Что демонстрирует программа
 
-| Контейнер | Что хранит | Почему он |
-|---|---|---|
-| `std::array<Rubles, 3>` | дневной штраф по категориям заказа | категорий всегда три, размер не меняется |
-| `std::vector<std::unique_ptr<BaseMachine>>` | парк станков (базовый и производные классы) | доступ по номеру, добавление в конец; массив станков из п. 12 ЛР 4 переведён в вектор |
-| `std::list<Order>` | очередь заказов | заказы встают в конец и уходят из середины; у списка свой `sort()` |
-| `std::map<std::string, Rubles>` | долги заказчиков | поиск по ключу-имени, обход в алфавитном порядке |
-| `std::span<const Rubles>` | параметр функции `Total` | одна функция принимает вектор, массив и часть диапазона, ничем не владеет |
-
-## Алгоритмы из списка и что они делают
-
-| Алгоритм | Где и зачем |
+| Требование | Где |
 |---|---|
-| `std::ranges::sort` | парк станков по алфавиту (`Workshop::SortMachinesByName`) |
-| `list::sort` | очередь по убыванию просрочки (`PrioritizeOrders`) — `std::sort` с list не работает |
-| `min_element` / `max_element` | самый дешёвый заказ и самая большая просрочка — с проекцией `&Order::Price` / `&Order::OverdueDays` |
-| `find_if` | поиск станка по имени внутри обеих перегрузок `Find` из ЛР 6 — ручной цикл удалён |
-| `find` + `erase` | заказ опознаётся `operator==` и покидает очередь (`RemoveOrder`) |
-| `std::erase_if` | выполненные заказы покидают очередь (`DropCompleted`) — вместо `remove_if` + `erase` |
-| `copy_if` | просроченные невыполненные заказы — в отдельный вектор |
-| `copy` | снимок очереди в архив через `back_inserter` |
-| `transform` | штраф по каждому заказу: ставка категории × дни просрочки |
-| `views::filter` \| `views::transform` | имена должников с долгом выше порога — лениво, без копий (`DebtorsOver`) |
-| `any_of` | есть ли заказ с просрочкой больше месяца |
-
-## Остальные требования
-
-- **`std::variant` + `std::visit`**: оплата заказа — `Cash`, `Card`, `Installment`; лямбды собраны в `Overloaded` (`Payments.hpp`). Забытый тип — ошибка компиляции.
-- **Лямбды в алгоритмах**: условия поиска/фильтрации/удаления, правила сортировки, преобразования.
-- **Захват**: `[limit]` копия против `[&limit]` ссылка — `limit` меняется после создания лямбд, `count_if` даёт 2 и 1; `[this]` в `Workshop::CountOverdue` (чтение поля `m_overdueLimit`).
-- **`std::function` в поле**: `CostCalculator::m_policy` — правило цены лямбдой, заменяется `SetPolicy` (стандартное → срочное ×2). Сравнение с объектом поведения ЛР 5 (`IProcessingMode`) — в отчёте.
-- **Обобщённая лямбда**: `printAll` печатает `std::vector`, `std::array`, `std::list` одной лямбдой.
+| Перегрузка функций | `Find(machines, "Шлифовка_1")` — по названию; `Find(machines, 3)` — по инвентарному номеру (`MachineSearch.hpp`) |
+| Операторы сравнения | `auto operator<=>(const Rubles&) const = default` — сразу все шесть сравнений |
+| Арифметический + составной | `Rubles`: `operator+` (свободная функция-друг через `+=`) и `operator+=` (метод); `operator*` и `12 * price` (две перегрузки) |
+| Дружественная функция | `friend operator<<(ostream&, Rubles)` — выводит закрытые копейки; класс сам решает, кому открыть поля |
+| `operator<<` для иерархии | `operator<<(ostream&, const BaseMachine&)` — статический выбор оператора, внутри динамический выбор `Describe()`; без `friend` — `Describe()` открытый |
+| Шаблонная функция + концепт | `Percent<T>` с концептом `Numeric = std::integral<T> \|\| std::floating_point<T>` (`Statistics.hpp`); инстанцируется `Percent<int>` и `Percent<double>` |
+| Шаблонный класс + концепт | `MachineCatalog<T> requires std::derived_from<T, BaseMachine>` (`MachineCatalog.hpp`); нешаблонные `Add`/`Size`/`operator[]`/`CountWorking`/`ReleaseAll` + **шаблонный метод** `TakeAll<U>`; используется с `MachineCatalog<CuttingMachine>`, `MachineCatalog<AssemblyMachine>`, `MachineCatalog<BaseMachine>` |
 
 ## Файлы
 
 | Файл | Содержание |
 |------|-----------|
-| `Order.hpp` | заказ: категории, `operator==`, friend `operator<<` |
-| `Workshop.hpp/.cpp` | цех: контейнеры и все алгоритмы |
-| `Payments.hpp` | `std::variant` оплат + `Overloaded` |
-| `CostCalculator.hpp` | `std::function` в поле |
-| `Rubles.hpp` | + `Total(std::span<const Rubles>)` |
-| `MachineSearch.hpp` | перегрузки `Find` теперь на `ranges::find_if` |
+| `Rubles.hpp` | денежная сумма: `+=`, `+`, `*` (две перегрузки), `<=> = default`, `friend operator<<` |
+| `MachineSearch.hpp` | две перегруженные функции `Find` |
+| `Statistics.hpp` | концепт `Numeric` + шаблонная функция `Percent` |
+| `MachineCatalog.hpp` | шаблонный класс каталога с ограничением `std::derived_from` и шаблонным методом `TakeAll<U>` |
+| `BaseMachine.hpp` | + `IsWorking()` (публичный, для каталога), `operator<<` для иерархии |
 
-Вызовы `views` сохраняют в обычную переменную: `filter_view` кэширует первый найденный элемент, const-обход представления не компилируется.
+Вызовы с недопустимыми типами закомментированы в `main.cpp` с настоящими сообщениями MSVC: `error C2672: "furniture::Percent": нет соответствующей перегруженной функции` (связанные ограничения не выполнены — концепт `Numeric<std::string>` вычислен как false), `error C2672` (параметр шаблона `T` неоднозначен: «double» или «int») и `error C7602: "furniture::MachineCatalog": связанные ограничения не выполнены` (концепт `std::derived_from<Part, BaseMachine>` вычислен как false).
