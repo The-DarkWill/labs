@@ -10,16 +10,11 @@ public class Program
 {
     public static void Main()
     {
-        OutputEncoding = System.Text.Encoding.UTF8;  // без Console благодаря using static
+        OutputEncoding = System.Text.Encoding.UTF8;
 
-        WriteLine("=== ЛР5, ЧАСТЬ 2. ПОЛИМОРФИЗМ (C#) ===");
+        WriteLine("=== ЛР6, ЧАСТЬ 2. СТАТИЧЕСКИЙ ПОЛИМОРФИЗМ (C#) ===");
 
-        // 1. Иерархия + статическое конфигурирование:
-        // режим задаётся при создании и дальше не меняется
-        WriteLine("\n--- Иерархия и статическое конфигурирование ---");
         ProductionLine mainLine = new ProductionLine("Линия-А");
-
-        // Machines — псевдоним List<BaseMachine> (директива using выше)
         Machines machines = new()
         {
             new CuttingMachine("Распил_1", mainLine, new FastMode()),
@@ -27,99 +22,72 @@ public class Program
             new AssemblyMachine("Сборка_1", mainLine, new StandardMode()),
         };
 
-        WriteLine($"\nСледующий инвентарный номер: {BaseMachine.NextInventoryNumber()} " +
-            "(статический счётчик — один на весь цех)");
+        // 1. Перегрузка методов: поиск по названию и по инвентарному номеру
+        WriteLine("\n--- Перегрузка методов (Find) ---");
+        BaseMachine? byName = MachineSearch.Find(machines, "Шлифовка_1");
+        BaseMachine? byNumber = MachineSearch.Find(machines, 3);
+        BaseMachine? missing = MachineSearch.Find(machines, 99);
 
-        WriteLine("\nОбработка деталей через ссылку на базовый класс:");
+        WriteLine($"Перегрузка 1 (строка):  {byName?.Describe() ?? "не найден"}");
+        WriteLine($"Перегрузка 2 (число):   {byNumber?.Describe() ?? "не найден"}");
+        WriteLine($"Перегрузка 1, промах:   {(missing is null ? "null" : "найден")}");
+
+        // 2. Перегрузка операторов: денежная сумма
+        WriteLine("\n--- Перегрузка операторов (Money) ---");
+        Money price = new(250, 50);   // цена детали 250 руб. 50 коп.
+        Money fine = new(10);         // штраф 10 руб. в день
+
+        Money total = price * 2 + fine;  // операторы * и +
+        total += new Money(0, 99);       // += компилятор строит из operator+
+
+        WriteLine($"Итого: {total}");  // ToString — аналог friend operator<<
+        WriteLine($"2 * price: {2 * price} — operator*(int, Money)");
+        WriteLine($"(fine == new Money(10)): {fine == new Money(10)}");
+        WriteLine($"(fine != price): {fine != price}");
+
+        // 3. Друзей нет: вывод через ссылку на абстрактный класс.
+        // Позднее связывание Describe() печатает настоящий тип объекта.
+        WriteLine("\n--- Вывод через ссылку на BaseMachine ---");
         foreach (BaseMachine machine in machines)
         {
-            Part part = new Part("Столешница_01", Material.SolidWood);
-            machine.Process(part);
+            WriteLine(machine.Describe());
         }
 
-        // 2. Раннее и позднее связывание: new против override
-        WriteLine("\n--- Раннее и позднее связывание ---");
-        BaseMachine item = new CuttingMachine("Распил_2", mainLine, new StandardMode());
-        WriteLine($"item.GetKind():  {item.GetKind()}  " +
-            "<- скрытый new: раннее связывание, по типу ссылки");
-        WriteLine($"item.Describe(): {item.Describe()}  " +
-            "<- override: позднее связывание, по типу объекта");
+        // 4. Обобщённый метод с ограничением INumber<T>
+        WriteLine("\n--- Обобщённый метод Percent<T> (INumber<T>) ---");
+        WriteLine($"Percent(2, 3) = {Statistics.Percent(2, 3)}% — T = int");
+        WriteLine($"Percent(1.5, 6.0) = {Statistics.Percent(1.5, 6.0)}% — T = double");
+        // Statistics.Percent("2", "3");  // не скомпилируется (проверено Roslyn):
+        // error CS0311: Тип "string" не может быть использован как параметр типа "T"
+        // в универсальном типе или методе "Statistics.Percent<T>(T, T)".
+        // Нет преобразования неявной ссылки из "string" в "System.Numerics.INumber<string>"
 
-        CuttingMachine concrete = new CuttingMachine("Распил_3", mainLine, new StandardMode());
-        WriteLine($"concrete.GetKind(): {concrete.GetKind()}  " +
-            "<- тот же вызов по ссылке наследника");
+        // 5. Обобщённый класс MachineCatalog<T> с ограничением where T : BaseMachine
+        WriteLine("\n--- Обобщённый класс MachineCatalog<T> ---");
+        MachineCatalog<CuttingMachine> cuttingCatalog = new("Участок распила");
+        cuttingCatalog.Add(new CuttingMachine("Распил_4", mainLine, new StandardMode()));
+        cuttingCatalog.Add(new CuttingMachine("Распил_5", mainLine, new StandardMode()));
 
-        // 3. Динамическое конфигурирование: подмена объекта поведения
-        WriteLine("\n--- Динамическое конфигурирование (SetMode) ---");
-        Part chair = new Part("Ножка_1", Material.SolidWood);
-        WriteLine("Было:  ");
-        machines[1].Process(chair);
-        // цех перешёл на ускоренный режим — поведение станка изменилось
-        machines[1].SetMode(new FastMode());
-        WriteLine("Стало: ");
-        machines[1].Process(chair);
+        MachineCatalog<AssemblyMachine> assemblyCatalog = new("Участок сборки");
+        assemblyCatalog.Add(new AssemblyMachine("Сборка_2", mainLine, new StandardMode()));
 
-        // 4. Исключения: правило 2 + finally
-        WriteLine("\n--- Исключения: правило 2 и finally ---");
-        Part mdfPart = new Part("Фасад_МДФ", Material.Mdf);
-        try  // защищённый блок
-        {
-            machines[1].Process(mdfPart);  // бросит MdfSandingException
-        }
-        catch (MdfSandingException error)  // частный тип — первым
-        {
-            WriteLine($"Нарушение правила 2: {error.Message}");
-        }
-        catch (WoodworkException error)    // общий тип — последним
-        {
-            WriteLine($"Нарушение правила: {error.Message}");
-        }
-        finally  // выполняется при любом исходе — и после успеха, и после исключения
-        {
-            WriteLine("[log] Попытка шлифовки зафиксирована (finally)");
-        }
+        MachineCatalog<BaseMachine> generalCatalog = new("Весь цех");
+        generalCatalog.Add(new CuttingMachine("Распил_6", mainLine, new StandardMode()));
 
-        // 5. Правило 4 + операторы is и as + ремонт через интерфейс
-        WriteLine("\n--- Правило 4, операторы is и as, IRepairable ---");
-        machines[1].BreakDown();
-        try
-        {
-            machines[1].Process(chair);
-        }
-        catch (BrokenMachineException error)
-        {
-            WriteLine($"Нарушение правила 4: {error.Message}");
-        }
-        finally
-        {
-            WriteLine("[log] Попытка обработки зафиксирована (finally)");
-        }
+        WriteLine($"{cuttingCatalog.CountWorking()} из {cuttingCatalog.Count} " +
+            "станков участка распила работают");
+        WriteLine($"cuttingCatalog[1].Describe(): {cuttingCatalog[1].Describe()}" +
+            "  <- T без приведения типов");
 
-        if (machines[1] is IRepairable repairable)  // is: проверка типа с привязкой
-        {
-            repairable.Repair();  // станок реализует IRepairable — чиним
-        }
-        WriteLine("После ремонта: ");
-        machines[1].Process(chair);
+        // Обобщённый метод TakeAll: U = AssemblyMachine — наследник T = BaseMachine
+        generalCatalog.TakeAll(assemblyCatalog);
+        WriteLine($"TakeAll(assemblyCatalog): в общем каталоге {generalCatalog.Count} " +
+            $"станков, в участке сборки {assemblyCatalog.Count}");
 
-        var maybeRepairable = machines[0] as IRepairable;  // as: null, если не реализует
-        WriteLine(maybeRepairable is null
-            ? "Распил_1: контракт IRepairable не реализует — ремонтом не занимается."
-            : "Распил_1 ремонтопригоден.");
-
-        // 6. IComparable: сортировка по инвентарному номеру
-        WriteLine("\n--- IComparable: сортировка по инвентарному номеру ---");
-        Machines clones = new();
-        foreach (BaseMachine machine in machines)
-        {
-            clones.Add(machine.Clone());  // копия нужного типа через ссылку на базу
-        }
-        clones.Reverse();
-        WriteLine("До сортировки:  " +
-            string.Join(", ", clones.ConvertAll(machine => machine.InventoryNumber)));
-        clones.Sort();  // Sort знает только о IComparable
-        WriteLine("После Sort():   " +
-            string.Join(", ", clones.ConvertAll(machine => machine.InventoryNumber)));
+        // MachineCatalog<Part> partCatalog = new("Детали");  // не скомпилируется:
+        // error CS0311: Тип "FurnitureWorkshop.Part" не может быть использован как
+        // параметр типа "T" в универсальном типе или методе "MachineCatalog<T>".
+        // Нет преобразования неявной ссылки из "Part" в "BaseMachine"
 
         WriteLine("\n=== КОНЕЦ ПРОГРАММЫ ===");
     }

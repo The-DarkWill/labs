@@ -1,34 +1,31 @@
-# Лабораторная работа №5, часть 2 — C#: полиморфизм
+# Лабораторная работа №6, часть 2 — C#: статический полиморфизм
 
-Та же иерархия станков, что в части 1 (`cpp`), на C# (язык курсового проекта): `interface`, множественное наследование класс + интерфейсы, `new` против `override`, `is`/`as`, `IComparable<T>`, собственные исключения и `finally`.
+Аналог части 1 средствами C#: перегрузка методов и операторов, отсутствие друзей (`internal`), обобщённые методы и классы с ограничениями. Проект — .NET 9 (`INumber<T>` требует .NET 7+).
 
-## Сборка и запуск (нужен .NET SDK)
+## Сборка и запуск
 
 ```bash
-dotnet build csharp
-dotnet run --project csharp
+cd csharp/FurnitureWorkshop
+dotnet run
 ```
-
-Если в консоли Windows вместо русских букв вопросительные знаки — выполните `chcp 65001`.
 
 ## Что демонстрирует программа
 
 | Требование | Где |
 |---|---|
-| Интерфейс `I*` | `IProcessingMode`, `IRepairable` — контракты без состояния |
-| Множественное наследование | `class SandingMachine : BaseMachine, IRepairable`, `sealed class AssemblyMachine : BaseMachine, IRepairable` |
-| Раннее связывание | `CuttingMachine.GetKind()` скрыт словом `new`: через ссылку на базу вызовется версия базы |
-| Позднее связывание | `override Describe()`: по типу объекта, даже через ссылку на базу |
-| Проверка типа | `machine is IRepairable repairable` и `var maybe = machine as IRepairable` (null, если не реализует) |
-| Стандартный интерфейс | `BaseMachine : IComparable<BaseMachine>` — сортировка `Sort()` по инвентарному номеру |
-| Конфигурирование | `IProcessingMode` + `StandardMode`/`FastMode`; `SetMode()` — динамическая подмена поведения |
-| Исключения | `WoodworkException : Exception` → `MdfSandingException`, `BrokenMachineException`; правила 2 и 4 |
-| `finally` | фиксация каждой попытки обработки в журнале — при любом исходе |
+| Перегрузка методов | `MachineSearch.Find(machines, "Шлифовка_1")` — по названию; `Find(machines, 3)` — по инвентарному номеру (`MachineSearch.cs`) |
+| Арифметический оператор | `Money`: `operator+`, `operator*` (и `12 * price`); составной `+=` компилятор строит из `operator+` — отдельной перегрузки в C# нет |
+| `==`/`!=` поверх `Equals`/`GetHashCode` | `Money`: операторы опираются на переопределённые `Equals`/`GetHashCode` (по закрытым копейкам); равные объекты — равные хеш-коды |
+| Друзей нет — аналог | Вывод в поток: `ToString()` вместо `friend operator<<`. Доступ «для своих»: `internal` — `MachineCatalog<T>.ReleaseAll()` открыт всей сборке (нужен обобщённому методу `TakeAll` другой инстанциации), но скрыт извне; точный аналог друга — атрибут `[InternalsVisibleTo]` |
+| Вывод через абстрактный класс | `machine.Describe()` через ссылку `BaseMachine` — позднее связывание печатает настоящий тип |
+| Обобщённый метод | `Statistics.Percent<T>(T, T) where T : INumber<T>` — T = int и T = double; вызов со `string` не компилируется (CS0311) |
+| Обобщённый класс | `MachineCatalog<T> where T : BaseMachine` — аналог `requires std::derived_from`: обычные методы `Add`/`Count`/`this[int]`/`CountWorking` + **обобщённый метод** `TakeAll<U> where U : T`; используется с `CuttingMachine`, `AssemblyMachine`, `BaseMachine` |
 
-## Отличия от C++
+## Отличия от C++ (для отчёта)
 
-- `interface` — ключевое слово языка; в C++ интерфейс — абстрактный класс без полей.
-- Исключения — наследники `Exception`; `finally` выполняется при любом исходе (в C++ ту же задачу решает деструктор/RAII).
-- Раннее связывание — скрытие метода словом `new` (в C++ — любой невиртуальный метод).
-- Проверка типа — `is`/`as` вместо `dynamic_cast`.
-- Стандартный интерфейс `IComparable<T>` подключает класс к готовому коду библиотеки (`Sort()`).
+- Шаблоны разворачиваются при компиляции для каждого типа; обобщения C# — одна реализация в рантайме для ссылочных типов.
+- Ограничение `where T : INumber<T>` / `where T : BaseMachine` соответствует концепту `requires std::derived_from<T, BaseMachine>`.
+- В C# нет `friend`: инкапсуляцию «для избранных» дают `internal` (вся сборка) и `[InternalsVisibleTo]` (дружественная сборка), а `friend operator<<` заменяет переопределение `ToString()`.
+- Составное присваивание: в C++ `+=` перегружают отдельно, в C# его строит компилятор из `operator+`.
+
+Вызовы с недопустимыми типами закомментированы в `Program.cs` с текстами ошибок компилятора (CS0311).
