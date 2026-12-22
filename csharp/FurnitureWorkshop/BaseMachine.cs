@@ -37,8 +37,8 @@ public abstract class BaseMachine : IComparable<BaseMachine>
     // Режим обработки (объект поведения): нужен наследникам в Process
     protected IProcessingMode Mode => _mode;
 
-    // Работоспособность: нужна наследникам через контракт IRepairable
-    protected bool IsWorking => _working;
+    // Работоспособность: открыта — нужна каталогу (CountWorking) и контракту IRepairable
+    public bool IsWorking => _working;
 
     // Статический метод: вызывается через имя класса, без объекта
     public static int NextInventoryNumber() => ++_lastNumber;
