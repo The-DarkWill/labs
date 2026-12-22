@@ -1,5 +1,6 @@
 #pragma once
 #include <memory>
+#include <ostream>
 #include <string>
 #include <string_view>
 
@@ -67,6 +68,12 @@ namespace furniture
             return m_inventoryNumber;
         }
 
+        // Работоспособность: используется каталогом (CountWorking) и Repair()
+        [[nodiscard]] bool IsWorking() const
+        {
+            return m_working;
+        }
+
         // Статический метод: генерирует следующий инвентарный номер
         static int NextInventoryNumber();
 
@@ -97,9 +104,6 @@ namespace furniture
         // ПРАВИЛО 4: бросает BrokenMachineException, если станок не работает
         void EnsureWorking() const;
 
-        // Проверка работоспособности: нужна наследникам и Repair()
-        [[nodiscard]] bool IsWorking() const;
-
         // Вернуть станок в рабочее состояние (вызывается из Repair())
         void Restore();
 
@@ -114,5 +118,13 @@ namespace furniture
         std::unique_ptr<IProcessingMode> m_mode{};  // объект поведения
         bool m_working{ true };
     };
+
+    // Оператор вывода для иерархии: печатает описание настоящего типа объекта
+    // (позднее связывание через виртуальный Describe()). friend не нужен:
+    // Describe() открытый.
+    inline std::ostream& operator<<(std::ostream& out, const BaseMachine& machine)
+    {
+        return out << machine.Describe();
+    }
 
 }
