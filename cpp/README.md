@@ -1,60 +1,47 @@
-# Лабораторная работа №7, часть 1 — C++: контейнеры, алгоритмы и лямбда-функции
+# Лабораторная работа №5, часть 1 — C++: полиморфизм
 
-Хранение объектов цеха переведено на стандартные контейнеры STL, ручные циклы — на стандартные алгоритмы, поведение передаётся в алгоритмы лямбда-функциями. Стандарт **C++20** (`/std:c++20`), `new`/`delete` по-прежнему нет.
+Продолжение ЛР 4. В иерархию станков добавлены интерфейсы, объекты поведения (стратегия режимов обработки) и исключения: проверки правил предметной области теперь бросают исключения вместо печати сообщений. `new` и `delete` в проекте по-прежнему нет.
 
 ## Сборка и запуск (нужен MSVC, из Developer Command Prompt)
 
 ```bash
 cd cpp
-cl /nologo /EHsc /std:c++20 /W4 /utf-8 Part.cpp ProductionLine.cpp BaseMachine.cpp CuttingMachine.cpp SandingMachine.cpp AssemblyMachine.cpp Workshop.cpp main.cpp /Fe:app.exe
+cl /EHsc /std:c++20 /W4 /utf-8 Part.cpp ProductionLine.cpp BaseMachine.cpp CuttingMachine.cpp SandingMachine.cpp AssemblyMachine.cpp main.cpp /Fe:app.exe
 app.exe
 ```
 
 Если в консоли Windows вместо русских букв вопросительные знаки — выполните `chcp 65001`.
 
-## Контейнеры: что хранится и почему выбран
+## Что демонстрирует программа
 
-| Контейнер | Что хранит | Почему он |
-|---|---|---|
-| `std::array<Rubles, 3>` | дневной штраф по категориям заказа | категорий всегда три, размер не меняется |
-| `std::vector<std::unique_ptr<BaseMachine>>` | парк станков (базовый и производные классы) | доступ по номеру, добавление в конец; массив станков из п. 12 ЛР 4 переведён в вектор |
-| `std::list<Order>` | очередь заказов | заказы встают в конец и уходят из середины; у списка свой `sort()` |
-| `std::map<std::string, Rubles>` | долги заказчиков | поиск по ключу-имени, обход в алфавитном порядке |
-| `std::span<const Rubles>` | параметр функции `Total` | одна функция принимает вектор, массив и часть диапазона, ничем не владеет |
-
-## Алгоритмы из списка и что они делают
-
-| Алгоритм | Где и зачем |
+| Требование | Где |
 |---|---|
-| `std::ranges::sort` | парк станков по алфавиту (`Workshop::SortMachinesByName`) |
-| `list::sort` | очередь по убыванию просрочки (`PrioritizeOrders`) — `std::sort` с list не работает |
-| `min_element` / `max_element` | самый дешёвый заказ и самая большая просрочка — с проекцией `&Order::Price` / `&Order::OverdueDays` |
-| `find_if` | поиск станка по имени внутри обеих перегрузок `Find` из ЛР 6 — ручной цикл удалён |
-| `find` + `erase` | заказ опознаётся `operator==` и покидает очередь (`RemoveOrder`) |
-| `std::erase_if` | выполненные заказы покидают очередь (`DropCompleted`) — вместо `remove_if` + `erase` |
-| `copy_if` | просроченные невыполненные заказы — в отдельный вектор |
-| `copy` | снимок очереди в архив через `back_inserter` |
-| `transform` | штраф по каждому заказу: ставка категории × дни просрочки |
-| `views::filter` \| `views::transform` | имена должников с долгом выше порога — лениво, без копий (`DebtorsOver`) |
-| `any_of` | есть ли заказ с просрочкой больше месяца |
+| Интерфейс `I*` | `IProcessingMode` (объект поведения) и `IRepairable` (ремонтопригодность): только чисто виртуальные методы + виртуальный деструктор, без полей |
+| Использование интерфейса | `IRepairable` реализуют `SandingMachine` и `AssemblyMachine`; код `RepairEquipment(IRepairable&)` не знает конкретных классов |
+| Множественное наследование | `class SandingMachine : public BaseMachine, public IRepairable` |
+| Раннее и позднее связывание | невиртуальный `GetKind()` через указатель на базу → «станок» (раннее); виртуальный `Describe()` → версия наследника (позднее) |
+| `dynamic_cast` | через `BaseMachine*`: станки → `IRepairable*` (ремонт), `CuttingMachine` → `nullptr` («ремонтом не занимается») |
+| Конфигурирование | `IProcessingMode` + `StandardMode` (2 прохода) / `FastMode` (1 проход); станок хранит `unique_ptr<IProcessingMode>`; статическое — в конструкторе, динамическое — `SetMode()` |
+| Исключения | правила 2 и 4 из ЛР 2 бросают исключения: `MdfSandingException`, `BrokenMachineException` — наследники `WoodworkException : std::runtime_error`; `catch` от частного к общему, по `const&` |
+| `noexcept` | деструкторы и перемещающие операции `BaseMachine` помечены `noexcept` |
 
-## Остальные требования
+## Иерархия
 
-- **`std::variant` + `std::visit`**: оплата заказа — `Cash`, `Card`, `Installment`; лямбды собраны в `Overloaded` (`Payments.hpp`). Забытый тип — ошибка компиляции.
-- **Лямбды в алгоритмах**: условия поиска/фильтрации/удаления, правила сортировки, преобразования.
-- **Захват**: `[limit]` копия против `[&limit]` ссылка — `limit` меняется после создания лямбд, `count_if` даёт 2 и 1; `[this]` в `Workshop::CountOverdue` (чтение поля `m_overdueLimit`).
-- **`std::function` в поле**: `CostCalculator::m_policy` — правило цены лямбдой, заменяется `SetPolicy` (стандартное → срочное ×2). Сравнение с объектом поведения ЛР 5 (`IProcessingMode`) — в отчёте.
-- **Обобщённая лямбда**: `printAll` печатает `std::vector`, `std::array`, `std::list` одной лямбдой.
+```
+IProcessingMode (interface)          IRepairable (interface)
+├── StandardMode (2 прохода)         реализуют SandingMachine,
+└── FastMode (1 проход)              AssemblyMachine; CuttingMachine — нет
 
-## Файлы
+BaseMachine (abstract) ── хранит unique_ptr<IProcessingMode>
+├── CuttingMachine
+├── SandingMachine : BaseMachine, IRepairable
+└── AssemblyMachine final : BaseMachine, IRepairable
+```
 
-| Файл | Содержание |
-|------|-----------|
-| `Order.hpp` | заказ: категории, `operator==`, friend `operator<<` |
-| `Workshop.hpp/.cpp` | цех: контейнеры и все алгоритмы |
-| `Payments.hpp` | `std::variant` оплат + `Overloaded` |
-| `CostCalculator.hpp` | `std::function` в поле |
-| `Rubles.hpp` | + `Total(std::span<const Rubles>)` |
-| `MachineSearch.hpp` | перегрузки `Find` теперь на `ranges::find_if` |
+## Исключения предметной области
 
-Вызовы `views` сохраняют в обычную переменную: `filter_view` кэширует первый найденный элемент, const-обход представления не компилируется.
+- `WoodworkException : std::runtime_error` — базовое исключение цеха;
+- `MdfSandingException` — правило 2 (шлифовка МДФ запрещена), бросается в `SandingMachine::Process`;
+- `BrokenMachineException` — правило 4 (станок не работает), бросается в `BaseMachine::EnsureWorking()`.
+
+Обработчики идут от частного типа к общему (`MdfSandingException` → `WoodworkException`), перехватывают по `const&`, пустых `catch` и перехвата «на всякий случай» нет.

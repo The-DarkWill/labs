@@ -13,7 +13,7 @@
 | ЛР 3, часть 1 | Управляемая память: перенос на C# | ветка `lab-03-csharp` | [#2](https://github.com/The-DarkWill/labs/pull/2) |
 | ЛР 3, часть 2 | Умные указатели в C++ | ветка `lab-03-cpp` | [#3](https://github.com/The-DarkWill/labs/pull/3) |
 | ЛР 4–7 | Наследование, полиморфизм, статический полиморфизм, контейнеры и алгоритмы | ветки `lab-04-cpp` … `lab-07-csharp`, PR #5–#12 | [#5](https://github.com/The-DarkWill/labs/pull/5)–[#12](https://github.com/The-DarkWill/labs/pull/12) |
-| Актуальный проект (состояние ЛР 7) | Итоговое состояние: C++ и C# | `cpp/`, `csharp/` (в `main`) | реорганизационный pull request |
+| Актуальный проект (состояние ЛР 5) | Текущее состояние: C++ и C# | `cpp/`, `csharp/` (в `main`) | реорганизационный pull request |
 
 История лабораторных работ сохранена в ветках `lab-02`…`lab-07` и их pull request'ах.
 
@@ -21,7 +21,7 @@
 
 Команды сборки и запуска каждой работы — в README внутри её папки:
 
-- `cpp/` — C++ (MSVC): `cl /nologo /EHsc /std:c++20 /W4 /utf-8 Part.cpp ProductionLine.cpp BaseMachine.cpp CuttingMachine.cpp SandingMachine.cpp AssemblyMachine.cpp Workshop.cpp main.cpp /Fe:app.exe` (из папки `cpp`)
+- `cpp/` — C++ (MSVC): `cl /nologo /EHsc /std:c++20 /W4 /utf-8 Part.cpp ProductionLine.cpp BaseMachine.cpp CuttingMachine.cpp SandingMachine.cpp AssemblyMachine.cpp main.cpp /Fe:app.exe` (из папки `cpp`)
 - `csharp/` — .NET SDK: `dotnet run --project csharp/FurnitureWorkshop`
 
 Если в консоли Windows вместо русских букв вопросительные знаки — выполните `chcp 65001`.

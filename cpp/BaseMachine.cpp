@@ -109,6 +109,11 @@ namespace furniture
         }
     }
 
+    bool BaseMachine::IsWorking() const
+    {
+        return m_working;
+    }
+
     void BaseMachine::Restore()
     {
         m_working = true;
